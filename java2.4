@@ -1,0 +1,214 @@
+import java.sql.*;
+import java.util.*;
+
+// ===== MODEL CLASS =====
+class Student {
+    private int id;
+    private String name;
+    private int age;
+    private String course;
+
+    public Student() {}
+
+    public Student(int id, String name, int age, String course) {
+        this.id = id;
+        this.name = name;
+        this.age = age;
+        this.course = course;
+    }
+
+    public Student(String name, int age, String course) {
+        this.name = name;
+        this.age = age;
+        this.course = course;
+    }
+
+    public int getId() { return id; }
+    public String getName() { return name; }
+    public int getAge() { return age; }
+    public String getCourse() { return course; }
+
+    public void setId(int id) { this.id = id; }
+    public void setName(String name) { this.name = name; }
+    public void setAge(int age) { this.age = age; }
+    public void setCourse(String course) { this.course = course; }
+
+    @Override
+    public String toString() {
+        return "Student [ID=" + id + ", Name=" + name + ", Age=" + age + ", Course=" + course + "]";
+    }
+}
+
+// ===== DAO (Data Access Object) =====
+class StudentDAO {
+    private static final String URL = "jdbc:mysql://localhost:3306/studentdb";
+    private static final String USER = "root";
+    private static final String PASSWORD = "your_password_here";
+
+    // Database connection
+    private Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(URL, USER, PASSWORD);
+    }
+
+    // CREATE
+    public void addStudent(Student s) {
+        String sql = "INSERT INTO students (name, age, course) VALUES (?, ?, ?)";
+        try (Connection conn = getConnection(); PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, s.getName());
+            stmt.setInt(2, s.getAge());
+            stmt.setString(3, s.getCourse());
+            stmt.executeUpdate();
+            System.out.println("✅ Student added successfully!");
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    // READ
+    public List<Student> getAllStudents() {
+        List<Student> list = new ArrayList<>();
+        String sql = "SELECT * FROM students";
+        try (Connection conn = getConnection(); Statement stmt = conn.createStatement(); ResultSet rs = stmt.executeQuery(sql)) {
+            while (rs.next()) {
+                list.add(new Student(
+                    rs.getInt("id"),
+                    rs.getString("name"),
+                    rs.getInt("age"),
+                    rs.getString("course")
+                ));
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return list;
+    }
+
+    // UPDATE
+    public void updateStudent(Student s) {
+        String sql = "UPDATE students SET name=?, age=?, course=? WHERE id=?";
+        try (Connection conn = getConnection(); PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, s.getName());
+            stmt.setInt(2, s.getAge());
+            stmt.setString(3, s.getCourse());
+            stmt.setInt(4, s.getId());
+            stmt.executeUpdate();
+            System.out.println("✅ Student updated successfully!");
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    // DELETE
+    public void deleteStudent(int id) {
+        String sql = "DELETE FROM students WHERE id=?";
+        try (Connection conn = getConnection(); PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, id);
+            stmt.executeUpdate();
+            System.out.println("✅ Student deleted successfully!");
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+}
+
+// ===== CONTROLLER =====
+class StudentController {
+    private StudentDAO dao = new StudentDAO();
+
+    public void addStudent(String name, int age, String course) {
+        dao.addStudent(new Student(name, age, course));
+    }
+
+    public List<Student> getStudents() {
+        return dao.getAllStudents();
+    }
+
+    public void updateStudent(int id, String name, int age, String course) {
+        dao.updateStudent(new Student(id, name, age, course));
+    }
+
+    public void deleteStudent(int id) {
+        dao.deleteStudent(id);
+    }
+}
+
+// ===== VIEW (Console-based UI) =====
+class StudentView {
+    private StudentController controller = new StudentController();
+    private Scanner sc = new Scanner(System.in);
+
+    public void menu() {
+        while (true) {
+            System.out.println("\n===== STUDENT MANAGEMENT SYSTEM =====");
+            System.out.println("1. Add Student");
+            System.out.println("2. View All Students");
+            System.out.println("3. Update Student");
+            System.out.println("4. Delete Student");
+            System.out.println("5. Exit");
+            System.out.print("Enter choice: ");
+            int choice = sc.nextInt();
+            sc.nextLine(); // consume newline
+
+            switch (choice) {
+                case 1 -> addStudent();
+                case 2 -> viewStudents();
+                case 3 -> updateStudent();
+                case 4 -> deleteStudent();
+                case 5 -> {
+                    System.out.println("👋 Exiting system. Thank you!");
+                    return;
+                }
+                default -> System.out.println("⚠️ Invalid choice!");
+            }
+        }
+    }
+
+    private void addStudent() {
+        System.out.print("Enter name: ");
+        String name = sc.nextLine();
+        System.out.print("Enter age: ");
+        int age = sc.nextInt();
+        sc.nextLine();
+        System.out.print("Enter course: ");
+        String course = sc.nextLine();
+        controller.addStudent(name, age, course);
+    }
+
+    private void viewStudents() {
+        List<Student> list = controller.getStudents();
+        if (list.isEmpty()) {
+            System.out.println("No students found!");
+        } else {
+            list.forEach(System.out::println);
+        }
+    }
+
+    private void updateStudent() {
+        System.out.print("Enter student ID to update: ");
+        int id = sc.nextInt();
+        sc.nextLine();
+        System.out.print("Enter new name: ");
+        String name = sc.nextLine();
+        System.out.print("Enter new age: ");
+        int age = sc.nextInt();
+        sc.nextLine();
+        System.out.print("Enter new course: ");
+        String course = sc.nextLine();
+        controller.updateStudent(id, name, age, course);
+    }
+
+    private void deleteStudent() {
+        System.out.print("Enter student ID to delete: ");
+        int id = sc.nextInt();
+        controller.deleteStudent(id);
+    }
+}
+
+// ===== MAIN CLASS =====
+public class StudentManagement {
+    public static void main(String[] args) {
+        System.out.println("📘 Connecting to Student Management System...");
+        StudentView view = new StudentView();
+        view.menu();
+    }
+}
